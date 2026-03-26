@@ -84,6 +84,42 @@ exports.updateMovie = async (req, res) => {
   }
 };
 
+// PATCH /api/movies/:id/favorite - Alterna favorito (marcar/desmarcar)
+exports.toggleFavorite = async (req, res) => {
+  const { id } = req.params;
+
+  try {
+    // Obtener la película actual para saber si es favorita o no
+    const movie = await prisma.movie.findFirst({
+      where: { id, ownerId: req.user.userId },
+    });
+
+    if (!movie) {
+      return res.status(404).json({ error: 'Película no encontrada' });
+    }
+
+    // Alternar el estado: si era true pasa a false, si era false pasa a true
+    const updatedMovie = await prisma.movie.updateMany({
+      where: { id, ownerId: req.user.userId },
+      data: { isFavorite: !movie.isFavorite },
+    });
+
+    if (updatedMovie.count === 0) {
+      return res.status(404).json({ error: 'Película no encontrada' });
+    }
+
+    // Obtener la película actualizada para devolver el estado completo
+    const result = await prisma.movie.findUnique({ where: { id } });
+
+    res.json({ 
+      message: result.isFavorite ? 'Añadido a favoritos' : 'Removido de favoritos',
+      movie: result 
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Error al actualizar favorito' });
+  }
+};
+
 // DELETE /api/movies/:id - Elimina una película
 exports.deleteMovie = async (req, res) => {
   const { id } = req.params;
